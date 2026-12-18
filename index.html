@@ -60,6 +60,15 @@
   .node .ic.code { color: var(--orange); }
   .node .ic.hook { color: var(--pink); }
   .node .ic.chat { color: #ddd; }
+  .node .ic.db { color: #3ecf8e; font-size: 24px; }
+  .node .ic.if { color: #9db4ff; font-size: 24px; }
+  .node .ic.ai { color: #d97757; font-size: 26px; }
+  .node .ic.send { color: #4ea1ff; font-size: 20px; }
+  .node .ic.tool { font-size: 17px; }
+  .node.tooln { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; }
+  .node.tooln .lbl { top: 60px; font-size: 11.5px; }
+  .node .sublbl { display: block; color: var(--muted); font-weight: 400; font-size: 10.5px; }
+  .edge.sub { stroke-dasharray: 5 4; }
   .node .lbl { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; text-align: center; }
   .node .ms { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
   .node .badge { position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; border-radius: 50%; display: none;
@@ -287,21 +296,56 @@ const ENDPOINT = "https://eeurdykmdsihbufsfybf.supabase.co/functions/v1/messenge
 const $ = (id) => document.getElementById(id);
 
 // ---------- Урсгалын зураг (n8n workflow-тэй ижил) ----------
+// x, y = node-ийн төв. trace = backend-ийн алхмын нэр (handler.ts / agent.ts)
 const NODES = [
-  { id: "fbget",   x: 110, y: 120, ic: "hook", label: "FB Verify (GET)", trig: true },
-  { id: "cfgget",  x: 290, y: 50,  ic: "code", label: "⚙ Тохиргоо (GET)" },
-  { id: "respond", x: 450, y: 50,  ic: "hook", label: "Respond challenge" },
-  { id: "chat",    x: 640, y: 50,  ic: "chat", label: "Тест чат", trig: true, trace: "Тест чат" },
-  { id: "testmsg", x: 640, y: 165, ic: "code", label: "Тест → мессеж", trace: "Тест → мессеж" },
-  { id: "fbpost",  x: 110, y: 290, ic: "hook", label: "FB Messages (POST)", trig: true },
-  { id: "cfg",     x: 300, y: 290, ic: "code", label: "⚙ Тохиргоо", trace: "Тохиргоо" },
-  { id: "parse",   x: 470, y: 315, ic: "code", label: "Parse", trace: "Parse" },
-  { id: "load",    x: 640, y: 315, ic: "code", label: "Load context (Supabase)", trace: "Load context (Supabase)" },
-  { id: "agent",   x: 830, y: 220, ic: "code", label: "Claude agent → reply", trace: "Claude agent → reply" },
+  // Meta webhook verify (GET)
+  { id: "fbget",   x: 80,   y: 40,  ic: "hook", label: "FB Verify", sub: "GET", trig: true },
+  { id: "cfgget",  x: 240,  y: 40,  ic: "code", label: "⚙ Тохиргоо", sub: "GET" },
+  { id: "vtok",    x: 400,  y: 40,  ic: "if",   label: "Verify token ==?" },
+  { id: "respond", x: 560,  y: 40,  ic: "send", label: "Respond challenge" },
+  // Messenger event (POST)
+  { id: "fbpost",  x: 80,   y: 170, ic: "hook", label: "FB Messages", sub: "POST", trig: true },
+  { id: "sig",     x: 240,  y: 170, ic: "if",   label: "Signature", sub: "HMAC SHA-256" },
+  { id: "evparse", x: 400,  y: 170, ic: "code", label: "Event задлах", sub: "text · зураг · referral" },
+  { id: "echo",    x: 560,  y: 170, ic: "if",   label: "Echo / оператор?" },
+  { id: "opsave",  x: 720,  y: 80,  ic: "db",   label: "Операторын мессеж", sub: "msgr_messages" },
+  // Тест чат (энэ хуудас)
+  { id: "chat",    x: 400,  y: 285, ic: "chat", label: "Тест чат", sub: "?test=1", trig: true, trace: "Тест чат" },
+  // Гол урсгал
+  { id: "cfg",     x: 720,  y: 235, ic: "code", label: "⚙ Тохиргоо", sub: "biz_fb_pages", trace: "Тохиргоо" },
+  { id: "cmd",     x: 880,  y: 235, ic: "if",   label: "Команд", sub: "/reset · /ref", trace: "Команд (/reset, /ref)" },
+  { id: "dedupe",  x: 1040, y: 235, ic: "db",   label: "Давхардал (mid)", sub: "msgr_messages", trace: "Давхардал шалгах (mid)" },
+  { id: "contact", x: 1200, y: 235, ic: "db",   label: "Contact", sub: "msgr_contacts", trace: "Contact (msgr_contacts)" },
+  { id: "opchk",   x: 80,   y: 520, ic: "if",   label: "Оператор идэвхтэй?", trace: "Оператор идэвхтэй?" },
+  { id: "fbname",  x: 240,  y: 520, ic: "hook", label: "FB нэр авах", sub: "Graph API", trace: "FB нэр авах" },
+  { id: "catalog", x: 400,  y: 455, ic: "db",   label: "Каталог", sub: "inv_products · bundles", trace: "Каталог (inv_products)" },
+  { id: "history", x: 400,  y: 590, ic: "db",   label: "Яриан түүх", sub: "msgr_messages", trace: "Яриан түүх (msgr_messages)" },
+  { id: "ad",      x: 560,  y: 520, ic: "if",   label: "Зар таних", sub: "findAdProduct", trace: "Зар таних" },
+  { id: "prompt",  x: 720,  y: 520, ic: "code", label: "System prompt", sub: "cache + төлөв", trace: "System prompt" },
+  { id: "claude",  x: 880,  y: 520, ic: "ai",   label: "Claude API", sub: "tool loop", trace: "Claude API" },
+  { id: "agent",   x: 1040, y: 520, ic: "code", label: "Хариу бэлэн", trace: "Claude agent → reply" },
+  { id: "save",    x: 1200, y: 520, ic: "db",   label: "Хариу хадгалах", sub: "msgr_messages", trace: "Хариу хадгалах" },
+  { id: "testres", x: 1360, y: 455, ic: "send", label: "Тест хариу", sub: "HTTP", trace: "Тест хариу (HTTP)" },
+  { id: "fbsend",  x: 1360, y: 590, ic: "send", label: "FB Send API", sub: "зураг + текст", trace: "FB Send API" },
+  // Claude-ийн tool-ууд (n8n AI agent шиг доор нь)
+  { id: "t_prod",  x: 640,  y: 740, ic: "tool", tool: true, label: "get_product_details", trace: "🔧 get_product_details" },
+  { id: "t_phone", x: 800,  y: 740, ic: "tool", tool: true, label: "register_phone", sub: "msgr_register_phone", trace: "🔧 register_phone" },
+  { id: "t_order", x: 960,  y: 740, ic: "tool", tool: true, label: "create_order", sub: "biz_orders", trace: "🔧 create_order" },
+  { id: "t_hand",  x: 1120, y: 740, ic: "tool", tool: true, label: "handoff_to_operator", sub: "msgr_handoffs", trace: "🔧 handoff_to_operator" },
 ];
-const EDGES = [["fbget","cfgget"],["cfgget","respond"],["chat","testmsg"],["testmsg","cfg"],["fbpost","cfg"],["cfg","parse"],["parse","load"],["load","agent"]];
+// [a, b] = урагшаа холбоос; [a, b, "sub"] = Claude → tool (тасархай)
+const EDGES = [
+  ["fbget","cfgget"],["cfgget","vtok"],["vtok","respond"],
+  ["fbpost","sig"],["sig","evparse"],["evparse","echo"],["echo","opsave"],["echo","cfg"],
+  ["chat","cfg"],
+  ["cfg","cmd"],["cmd","dedupe"],["dedupe","contact"],["contact","opchk"],["opchk","fbname"],
+  ["fbname","catalog"],["fbname","history"],["catalog","ad"],["history","ad"],["ad","prompt"],["prompt","claude"],
+  ["claude","agent"],["agent","save"],["save","testres"],["save","fbsend"],
+  ["claude","t_prod","sub"],["claude","t_phone","sub"],["claude","t_order","sub"],["claude","t_hand","sub"],
+];
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
-const GLYPH = { hook: "⚓", code: "{ }", chat: "💬" };
+const GLYPH = { hook: "⚓", code: "{ }", chat: "💬", db: "⛁", if: "◇", ai: "✦", tool: "🔧", send: "➤" };
+const byTrace = Object.fromEntries(NODES.filter((n) => n.trace).map((n) => [n.trace, n.id]));
 
 const SVGNS = "http://www.w3.org/2000/svg";
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -309,7 +353,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, REDUCED ? 0 : ms));
 const canvas = $("canvas"), stage = $("stage"), svg = $("edges");
 
 // Node-уудын байрлал, харагдац (pan/zoom) хадгалагдана
-const NKEY = "corelink_test_nodes";
+const NKEY = "corelink_test_nodes_v2"; // v2: олон node-той шинэ зураглал
 const DEFPOS = Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }]));
 try { const p = JSON.parse(localStorage.getItem(NKEY) || "{}"); for (const n of NODES) if (p[n.id]) Object.assign(n, p[n.id]); } catch { /* эвдэрсэн утга */ }
 const savePos = () => { try { localStorage.setItem(NKEY, JSON.stringify(Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }])))); } catch { /* */ } };
@@ -321,20 +365,24 @@ const edgeState = new Map(); // "a-b" → "run" | "flow"
 
 NODES.forEach((n, i) => {
   const d = document.createElement("div");
-  d.className = "node intro" + (n.trig ? " trig" : "");
+  d.className = "node intro" + (n.trig ? " trig" : "") + (n.tool ? " tooln" : "");
   d.id = "n-" + n.id;
   d.style.left = n.x + "px"; d.style.top = n.y + "px";
   d.style.animationDelay = (REDUCED ? 0 : i * 60) + "ms";
   d.addEventListener("animationend", () => { d.classList.remove("intro"); d.style.animationDelay = ""; }, { once: true });
   d.innerHTML = (n.trig ? '<span class="bolt">⚡</span>' : "") +
     `<span class="ic ${n.ic}">${GLYPH[n.ic]}</span><span class="badge">✓</span>` +
-    `<span class="lbl">${n.label}<span class="ms"></span><span class="tools"></span></span>`;
+    `<span class="lbl">${n.label}${n.sub ? `<span class="sublbl">${n.sub}</span>` : ""}<span class="ms"></span><span class="tools"></span></span>`;
   d.addEventListener("pointerdown", (e) => nodeDown(e, n, d));
   stage.appendChild(d);
 });
 
 /** n8n маягийн холбоос: урагш бол муруй, буцах бол тэгш өнцөгт тойруу зам. */
-function edgePath(A, B) {
+function edgePath(A, B, sub) {
+  if (sub) { // Claude-ийн доод талаас tool-ийн дээд тал руу
+    const x1 = A.x, y1 = A.y + 66, x2 = B.x, y2 = B.y - 27, k = (y2 - y1) / 2;
+    return `M${x1},${y1} C${x1},${y1 + k} ${x2},${y2 - k} ${x2},${y2}`;
+  }
   const x1 = A.x + 32, y1 = A.y, x2 = B.x - 32, y2 = B.y;
   if (x2 > x1 + 30) {
     const k = Math.max(40, (x2 - x1) / 2);
@@ -350,15 +398,15 @@ function edgePath(A, B) {
 }
 function drawEdges(intro = false) {
   svg.innerHTML = "";
-  for (const [a, b] of EDGES) {
+  for (const [a, b, sub] of EDGES) {
     const A = byId[a], B = byId[b], key = `${a}-${b}`;
-    const cls = "edge " + (edgeState.get(key) || "");
+    const cls = "edge " + (sub ? "sub " : "") + (edgeState.get(key) || "");
     const p = document.createElementNS(SVGNS, "path");
-    p.setAttribute("d", edgePath(A, B)); p.setAttribute("class", cls); p.id = "e-" + key;
+    p.setAttribute("d", edgePath(A, B, sub)); p.setAttribute("class", cls); p.id = "e-" + key;
     svg.appendChild(p);
-    const x2 = B.x - 32, y2 = B.y;
     const ar = document.createElementNS(SVGNS, "path");
-    ar.setAttribute("d", `M${x2 - 7},${y2 - 4.5} L${x2},${y2} L${x2 - 7},${y2 + 4.5}`);
+    if (sub) { const x2 = B.x, y2 = B.y - 27; ar.setAttribute("d", `M${x2 - 4.5},${y2 - 7} L${x2},${y2} L${x2 + 4.5},${y2 - 7}`); }
+    else { const x2 = B.x - 32, y2 = B.y; ar.setAttribute("d", `M${x2 - 7},${y2 - 4.5} L${x2},${y2} L${x2 - 7},${y2 + 4.5}`); }
     ar.setAttribute("class", cls + " arrow"); ar.id = "a-" + key;
     svg.appendChild(ar);
     if (intro && !REDUCED) { // ачаалахад холбоос зурагдаж гарч ирнэ
@@ -453,28 +501,29 @@ $("c-reset").onclick = () => {
 };
 
 // ----- Төлөв, анимэйшн -----
-const TEST_PATH = ["chat", "testmsg", "cfg", "parse", "load", "agent"]; // тест чатын явах зам (графын дарааллаар)
+// тест чатын явах зам (хүлээж байх үед гэрэлтэнэ)
+const TEST_PATH = ["chat", "cfg", "cmd", "dedupe", "contact", "opchk", "fbname", "catalog", "ad", "prompt", "claude", "agent", "save", "testres"];
 function clearNodes() {
   for (const n of NODES) {
     const el = $("n-" + n.id);
-    el.classList.remove("ok", "error", "skip", "running", "pop");
+    el.classList.remove("ok", "error", "skip", "running", "pop", "sel");
     el.querySelector(".ms").textContent = "";
     el.querySelector(".tools").innerHTML = "";
   }
   for (const [a, b] of EDGES) setEdge(a, b, null);
 }
-function markNode(id, s) {
+function markNode(id, s, count = 1, totalMs = s.ms) {
   const el = $("n-" + id);
-  el.classList.remove("running");
+  el.classList.remove("running", "ok", "error", "skip");
   el.classList.add(s.status);
   el.querySelector(".badge").textContent = s.status === "error" ? "!" : "✓";
-  el.querySelector(".ms").textContent = s.ms + " ms";
+  el.querySelector(".ms").textContent = s.status === "skip" ? "алгассан" : totalMs + " ms" + (count > 1 ? ` · ×${count}` : "");
   if (!REDUCED) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
   const tools = (s.data && s.data.rounds || []).flatMap((r) => r.tools.map((t) => t.name));
   el.querySelector(".tools").innerHTML = tools.map((t, i) => `<span class="chip" style="animation-delay:${i * 120}ms">🔧 ${t}</span>`).join("");
 }
 /** Холбоосоор гэрэлтэх цэг гүйлгэнэ. */
-function packet(a, b, ms) {
+function packet(a, b, ms, reverse = false) {
   const p = $("e-" + a + "-" + b);
   if (!p || REDUCED) return Promise.resolve();
   const len = p.getTotalLength();
@@ -489,7 +538,7 @@ function packet(a, b, ms) {
     const step = (t) => {
       if (fin) return;
       const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-      const pt = p.getPointAtLength(e * len);
+      const pt = p.getPointAtLength((reverse ? 1 - e : e) * len);
       dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
       if (k < 1) requestAnimationFrame(step); else done();
     };
@@ -507,17 +556,22 @@ function running(on) {
 async function animateRun(trace) {
   const my = ++runToken;
   clearNodes();
-  const byNode = new Map((trace || []).map((s) => [s.node, s]));
-  const path = TEST_PATH.filter((id) => byNode.has(byId[id].trace));
-  for (let i = 0; i < path.length; i++) {
+  const has = (a, b) => EDGES.some((e) => e[0] === a && e[1] === b);
+  const count = {}, total = {};
+  let prev = null;
+  for (const s of trace || []) {
+    const id = byTrace[s.node];
+    if (!id) continue;
     if (my !== runToken) return;
-    const id = path[i];
-    markNode(id, byNode.get(byId[id].trace));
-    const next = path[i + 1];
-    if (next && EDGES.some(([a, b]) => a === id && b === next)) {
-      setEdge(id, next, "run");
-      await packet(id, next, 380);
-    } else await sleep(150);
+    if (prev && prev !== id) {
+      if (has(prev, id)) { setEdge(prev, id, "run"); await packet(prev, id, 300); }
+      else if (has(id, prev)) { setEdge(id, prev, "run"); await packet(id, prev, 300, true); } // tool → Claude буцах
+      else await sleep(120);
+      if (my !== runToken) return;
+    }
+    count[id] = (count[id] || 0) + 1; total[id] = (total[id] || 0) + (s.ms || 0);
+    markNode(id, s, count[id], total[id]);
+    prev = id;
   }
 }
 const paint = (trace) => trace ? animateRun(trace) : (runToken++, clearNodes());
@@ -553,22 +607,17 @@ function showDetail(it) {
 }
 function selectNode(n) {
   if (!lastRun) { $("detail").innerHTML = `<h3>${esc(n.label)}</h3><div class="empty">Энэ алхам хараахан ажиллаагүй</div>`; return; }
-  const i = lastRun.items.findIndex((x) => x.node === n.trace && !x.sub);
+  const i = lastRun.items.findIndex((x) => x.node === n.trace);
   if (i < 0) { $("detail").innerHTML = `<h3>${esc(n.label)}</h3><div class="empty">Энэ удаад ажиллаагүй (тест чат энэ замаар явдаггүй)</div>`; return; }
   selKey = i; renderSteps(); showDetail(lastRun.items[i]);
 }
 function buildRun(input, data) {
-  const items = [];
-  for (const s of data.trace || []) {
-    items.push({ node: s.node, title: s.node, status: s.status, ms: s.ms, data: s.data });
-    if (s.node === "Claude agent → reply" && s.data && s.data.rounds) {
-      for (const r of s.data.rounds) {
-        items.push({ node: s.node, sub: true, title: `Claude round ${r.round} · ${r.stop_reason}`, status: "ok", ms: r.ms,
-          data: { stop_reason: r.stop_reason, input_tokens: r.input, output_tokens: r.output, cache_read: r.cache_read } });
-        for (const t of r.tools) items.push({ node: s.node, sub: true, title: `🔧 ${t.name}`, status: t.result && t.result.error ? "error" : "ok", ms: t.ms, data: { input: t.input, result: t.result } });
-      }
-    }
-  }
+  const items = (data.trace || []).map((s) => {
+    let title = s.node;
+    if (s.node === "Claude API" && s.data) title += ` · round ${s.data.round} · ${s.data.stop_reason}`;
+    const tool = s.node.startsWith("🔧");
+    return { node: s.node, title, status: s.status, ms: s.ms, data: s.data, sub: tool };
+  });
   return { input, ms: data.ms ?? 0, items };
 }
 
@@ -628,7 +677,7 @@ async function send(msg) {
     const agent = (data.trace || []).find((s) => s.node === "Claude agent → reply");
     const u = agent && agent.data && agent.data.usage;
     $("runinfo").textContent = u ? `${u.rounds} round · in ${u.input} · out ${u.output} · cache ${u.cache_read}` : "";
-    const last = lastRun.items.findIndex((x) => x.node === "Claude agent → reply" && !x.sub);
+    const last = lastRun.items.findIndex((x) => x.node === "Claude agent → reply");
     if (last >= 0) { selKey = last; renderSteps(); showDetail(lastRun.items[last]); }
   } catch (e) {
     running(false); paint(null);

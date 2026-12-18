@@ -65,6 +65,7 @@
   .node .ic.ai { color: #d97757; font-size: 26px; }
   .node .ic.send { color: #4ea1ff; font-size: 20px; }
   .node .ic.tool { font-size: 17px; }
+  .node .ic.wait { color: #f5c451; font-size: 22px; }
   .node.tooln { width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; }
   .node.tooln .lbl { top: 60px; font-size: 11.5px; }
   .node .sublbl { display: block; color: var(--muted); font-weight: 400; font-size: 10.5px; }
@@ -317,34 +318,35 @@ const NODES = [
   { id: "dedupe",  x: 1040, y: 235, ic: "db",   label: "Давхардал (mid)", sub: "msgr_messages", trace: "Давхардал шалгах (mid)" },
   { id: "contact", x: 1200, y: 235, ic: "db",   label: "Contact", sub: "msgr_contacts", trace: "Contact (msgr_contacts)" },
   { id: "opchk",   x: 80,   y: 520, ic: "if",   label: "Оператор идэвхтэй?", trace: "Оператор идэвхтэй?" },
-  { id: "fbname",  x: 240,  y: 520, ic: "hook", label: "FB нэр авах", sub: "Graph API", trace: "FB нэр авах" },
-  { id: "catalog", x: 400,  y: 455, ic: "db",   label: "Каталог", sub: "inv_products · bundles", trace: "Каталог (inv_products)" },
-  { id: "history", x: 400,  y: 590, ic: "db",   label: "Яриан түүх", sub: "msgr_messages", trace: "Яриан түүх (msgr_messages)" },
-  { id: "ad",      x: 560,  y: 520, ic: "if",   label: "Зар таних", sub: "findAdProduct", trace: "Зар таних" },
-  { id: "prompt",  x: 720,  y: 520, ic: "code", label: "System prompt", sub: "cache + төлөв", trace: "System prompt" },
-  { id: "claude",  x: 880,  y: 520, ic: "ai",   label: "Claude API", sub: "tool loop", trace: "Claude API" },
-  { id: "agent",   x: 1040, y: 520, ic: "code", label: "Хариу бэлэн", trace: "Claude agent → reply" },
-  { id: "save",    x: 1200, y: 520, ic: "db",   label: "Хариу хадгалах", sub: "msgr_messages", trace: "Хариу хадгалах" },
-  { id: "testres", x: 1360, y: 455, ic: "send", label: "Тест хариу", sub: "HTTP", trace: "Тест хариу (HTTP)" },
-  { id: "fbsend",  x: 1360, y: 590, ic: "send", label: "FB Send API", sub: "зураг + текст", trace: "FB Send API" },
+  { id: "debounce", x: 240, y: 520, ic: "wait", label: "Debounce", sub: "3.5с · шинэ мессеж?", trace: "Debounce" },
+  { id: "fbname",  x: 400,  y: 520, ic: "hook", label: "FB нэр авах", sub: "Graph API", trace: "FB нэр авах" },
+  { id: "catalog", x: 560,  y: 455, ic: "db",   label: "Каталог", sub: "inv_products · bundles", trace: "Каталог (inv_products)" },
+  { id: "history", x: 560,  y: 590, ic: "db",   label: "Яриан түүх", sub: "msgr_messages", trace: "Яриан түүх (msgr_messages)" },
+  { id: "ad",      x: 720,  y: 520, ic: "if",   label: "Зар таних", sub: "findAdProduct", trace: "Зар таних" },
+  { id: "prompt",  x: 880,  y: 520, ic: "code", label: "System prompt", sub: "cache + төлөв", trace: "System prompt" },
+  { id: "claude",  x: 1040,  y: 520, ic: "ai",   label: "Claude API", sub: "tool loop", trace: "Claude API" },
+  { id: "agent",   x: 1200, y: 520, ic: "code", label: "Хариу бэлэн", trace: "Claude agent → reply" },
+  { id: "save",    x: 1360, y: 520, ic: "db",   label: "Хариу хадгалах", sub: "msgr_messages", trace: "Хариу хадгалах" },
+  { id: "testres", x: 1520, y: 455, ic: "send", label: "Тест хариу", sub: "HTTP", trace: "Тест хариу (HTTP)" },
+  { id: "fbsend",  x: 1520, y: 590, ic: "send", label: "FB Send API", sub: "зураг + текст", trace: "FB Send API" },
   // Claude-ийн tool-ууд (n8n AI agent шиг доор нь)
-  { id: "t_prod",  x: 640,  y: 740, ic: "tool", tool: true, label: "get_product_details", trace: "🔧 get_product_details" },
-  { id: "t_phone", x: 800,  y: 740, ic: "tool", tool: true, label: "register_phone", sub: "msgr_register_phone", trace: "🔧 register_phone" },
-  { id: "t_order", x: 960,  y: 740, ic: "tool", tool: true, label: "create_order", sub: "biz_orders", trace: "🔧 create_order" },
-  { id: "t_hand",  x: 1120, y: 740, ic: "tool", tool: true, label: "handoff_to_operator", sub: "msgr_handoffs", trace: "🔧 handoff_to_operator" },
+  { id: "t_prod",  x: 800,  y: 740, ic: "tool", tool: true, label: "get_product_details", trace: "🔧 get_product_details" },
+  { id: "t_phone", x: 960,  y: 740, ic: "tool", tool: true, label: "register_phone", sub: "msgr_register_phone", trace: "🔧 register_phone" },
+  { id: "t_order", x: 1120,  y: 740, ic: "tool", tool: true, label: "create_order", sub: "biz_orders", trace: "🔧 create_order" },
+  { id: "t_hand",  x: 1280, y: 740, ic: "tool", tool: true, label: "handoff_to_operator", sub: "msgr_handoffs", trace: "🔧 handoff_to_operator" },
 ];
 // [a, b] = урагшаа холбоос; [a, b, "sub"] = Claude → tool (тасархай)
 const EDGES = [
   ["fbget","cfgget"],["cfgget","vtok"],["vtok","respond"],
   ["fbpost","sig"],["sig","evparse"],["evparse","echo"],["echo","opsave"],["echo","cfg"],
   ["chat","cfg"],
-  ["cfg","cmd"],["cmd","dedupe"],["dedupe","contact"],["contact","opchk"],["opchk","fbname"],
+  ["cfg","cmd"],["cmd","dedupe"],["dedupe","contact"],["contact","opchk"],["opchk","debounce"],["debounce","fbname"],
   ["fbname","catalog"],["fbname","history"],["catalog","ad"],["history","ad"],["ad","prompt"],["prompt","claude"],
   ["claude","agent"],["agent","save"],["save","testres"],["save","fbsend"],
   ["claude","t_prod","sub"],["claude","t_phone","sub"],["claude","t_order","sub"],["claude","t_hand","sub"],
 ];
 const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
-const GLYPH = { hook: "⚓", code: "{ }", chat: "💬", db: "⛁", if: "◇", ai: "✦", tool: "🔧", send: "➤" };
+const GLYPH = { hook: "⚓", code: "{ }", chat: "💬", db: "⛁", if: "◇", ai: "✦", tool: "🔧", send: "➤", wait: "⏱" };
 const byTrace = Object.fromEntries(NODES.filter((n) => n.trace).map((n) => [n.trace, n.id]));
 
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -353,7 +355,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, REDUCED ? 0 : ms));
 const canvas = $("canvas"), stage = $("stage"), svg = $("edges");
 
 // Node-уудын байрлал, харагдац (pan/zoom) хадгалагдана
-const NKEY = "corelink_test_nodes_v2"; // v2: олон node-той шинэ зураглал
+const NKEY = "corelink_test_nodes_v3"; // v2: олон node-той шинэ зураглал
 const DEFPOS = Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }]));
 try { const p = JSON.parse(localStorage.getItem(NKEY) || "{}"); for (const n of NODES) if (p[n.id]) Object.assign(n, p[n.id]); } catch { /* эвдэрсэн утга */ }
 const savePos = () => { try { localStorage.setItem(NKEY, JSON.stringify(Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }])))); } catch { /* */ } };
@@ -502,7 +504,7 @@ $("c-reset").onclick = () => {
 
 // ----- Төлөв, анимэйшн -----
 // тест чатын явах зам (хүлээж байх үед гэрэлтэнэ)
-const TEST_PATH = ["chat", "cfg", "cmd", "dedupe", "contact", "opchk", "fbname", "catalog", "ad", "prompt", "claude", "agent", "save", "testres"];
+const TEST_PATH = ["chat", "cfg", "cmd", "dedupe", "contact", "opchk", "debounce", "fbname", "catalog", "ad", "prompt", "claude", "agent", "save", "testres"];
 function clearNodes() {
   for (const n of NODES) {
     const el = $("n-" + n.id);

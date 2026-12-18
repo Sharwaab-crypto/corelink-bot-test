@@ -915,7 +915,7 @@ function barChart(title, sub, days, get, f) {
   const step = Math.ceil(days.length / 8);
   days.forEach((d, i) => {
     const x = L + i * sx + (sx - bw) / 2, v = vals[i], top = y(v), h = H - B - top;
-    if (i % step === 0 || i === days.length - 1) g += `<text class="ax" x="${x + bw / 2}" y="${H - 4}" text-anchor="middle">${d.slice(5)}</text>`;
+    if ((days.length - 1 - i) % step === 0) g += `<text class="ax" x="${x + bw / 2}" y="${H - 4}" text-anchor="middle">${d.slice(5)}</text>`;
     g += `<rect class="hit" data-i="${i}" x="${L + i * sx}" y="${T}" width="${sx}" height="${H - B - T}"/>`;
     if (v > 0) g += `<path class="bar" d="M${x},${H - B} V${top + Math.min(4, h)} Q${x},${top} ${x + Math.min(4, bw / 2)},${top} H${x + bw - Math.min(4, bw / 2)} Q${x + bw},${top} ${x + bw},${top + Math.min(4, h)} V${H - B} Z"/>`;
     else g += `<path class="bar" d=""/>`;

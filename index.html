@@ -724,7 +724,7 @@ function renderAds() {
     if (p.image_url) { im.src = p.image_url; im.alt = ""; im.loading = "lazy"; }
     const t = document.createElement("div"); t.className = "ad-txt";
     t.append(Object.assign(document.createElement("b"), { textContent: p.name }),
-      Object.assign(document.createElement("span"), { textContent: fmt(p.price) + (p.stock === 0 ? " · дууссан" : "") }));
+      Object.assign(document.createElement("span"), { textContent: (p.bundle ? `багц: ${p.bundle.name} · ${fmt(p.bundle.price)}` : fmt(p.price)) + (p.stock === 0 ? " · дууссан" : "") }));
     b.append(im, t);
     b.onclick = () => { $("adDlg").close(); startFromAd(p); };
     box.appendChild(b);
@@ -750,7 +750,7 @@ async function startFromAd(p) {
   if (p.image_url) { const im = document.createElement("img"); im.src = p.image_url; im.alt = ""; im.onload = () => msgs.scrollTop = msgs.scrollHeight; card.appendChild(im); }
   const body = document.createElement("div"); body.className = "ad-body";
   body.append(Object.assign(document.createElement("b"), { textContent: p.name }),
-    Object.assign(document.createElement("div"), { className: "ad-price", textContent: "ҮНЭ = " + fmt(p.price) }),
+    Object.assign(document.createElement("div"), { className: "ad-price", textContent: p.bundle ? `${p.bundle.name} — ҮНЭ = ${fmt(p.bundle.price)}` : "ҮНЭ = " + fmt(p.price) }),
     Object.assign(document.createElement("div"), { className: "ad-note", textContent: "Захиалах бол утасны дугаараа үлдээгээрэй." }));
   card.appendChild(body); wrap.appendChild(card);
   msgs.appendChild(wrap);

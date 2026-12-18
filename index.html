@@ -173,6 +173,36 @@
   .empty { color: var(--muted); display: grid; place-items: center; height: 100%; text-align: center; }
   .k { color: #9cdcfe; } .s_ { color: #ce9178; } .num { color: #b5cea8; } .b { color: #569cd6; }
 
+  /* ---- Зараас орж ирэх ---- */
+  .ad-open { border: 1px solid #3d4d68; background: #2b3445; color: #cfe0ff; border-radius: 12px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  .ad-open:hover { background: #33405a; }
+  .m-img { align-self: flex-start; max-width: 200px; max-height: 220px; border-radius: 14px; object-fit: cover; background: #fff; }
+  .ad-msg { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; animation: chipIn .4s ease-out both; }
+  .ad-sep { align-self: center; font-size: 11.5px; color: var(--muted); padding: 2px 10px; border-radius: 10px; background: #262626; margin: 4px 0; }
+  .ad-card { width: 230px; border-radius: 16px; overflow: hidden; background: var(--bot); }
+  .ad-card img { display: block; width: 100%; height: 190px; object-fit: contain; background: #fff; }
+  .ad-body { padding: 9px 12px 11px; display: flex; flex-direction: column; gap: 3px; }
+  .ad-price { font-weight: 700; }
+  .ad-note { color: var(--muted); font-size: 12.5px; }
+  .qr { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0; }
+  .qr button { border: 1px solid var(--blue); color: #6fb1ff; background: none; border-radius: 16px; padding: 5px 14px; cursor: pointer; font-size: 13px; }
+  .qr button:hover { background: rgba(10,124,255,.15); }
+  dialog.ad-dlg { width: min(520px, 94vw); padding: 16px; }
+  .ad-head { display: flex; align-items: center; margin-bottom: 10px; }
+  .ad-head h2 { flex: 1; margin: 0; }
+  #adSearch { margin-bottom: 8px; }
+  .ad-list { max-height: min(55vh, 460px); overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .ad-item { display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px; border: 1px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+  .ad-item:hover { background: #262626; border-color: var(--node-line); }
+  .ad-thumb { width: 48px; height: 48px; flex: none; border-radius: 6px; object-fit: contain; background: #fff; }
+  div.ad-thumb { background: var(--node); }
+  .ad-txt { display: flex; flex-direction: column; min-width: 0; }
+  .ad-txt b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ad-txt span { color: var(--muted); font-size: 12px; }
+  .ad-empty { color: var(--muted); padding: 20px; text-align: center; }
+  .ad-fresh { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+  .ad-fresh input { width: auto; }
+
   dialog { border: 1px solid var(--node-line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 20px; width: min(420px, 92vw); }
   dialog::backdrop { background: rgba(0,0,0,.55); }
   dialog h2 { margin: 0 0 6px; font-size: 15px; }
@@ -205,15 +235,16 @@
     <div class="h y t" data-h="chat-t"></div><div class="h x l" data-h="chat-l"></div>
     <div class="phead">Chat <span class="sp"></span>
       <span class="sub">Session <input id="session" value="me"></span>
+      <button class="ad-open" id="adbtn" type="button" title="Facebook зар дээр дарж орж ирсэн мэт эхлүүлэх">📣 Зараас орох</button>
       <button class="icon-btn" id="clear" title="Шинэ яриа (/reset)">↺</button>
     </div>
     <div id="msgs">
-      <div class="hint" id="hint">Мессеж бичээд Enter дарна<br><code>/ref Витамин C</code> зараас орж ирсэн мэт · <code>/reset</code> цэвэрлэх<br>Дугаар, хаяг өгвөл ERP-д <b>жинхэнэ</b> захиалга үүснэ</div>
+      <div class="hint" id="hint">Мессеж бичээд Enter дарна<br><code>📣 Зараас орох</code> зар дээр дарж орж ирсэн мэт · <code>↺</code> цэвэрлэх<br>Дугаар, хаяг өгвөл ERP-д <b>жинхэнэ</b> захиалга үүснэ</div>
     </div>
     <div class="quick">
       <button type="button" data-q="Сайн байна уу">Сайн байна уу</button>
       <button type="button" data-q="Ямар бараа байна?">Ямар бараа байна?</button>
-      <button type="button" data-fill="/ref ">/ref …</button>
+      <button type="button" data-ad="1">📣 Зараас орох</button>
     </div>
     <form id="form"><input id="text" autocomplete="off" placeholder="Мессеж бичих…"><button id="send">Илгээх</button></form>
   </div>
@@ -234,6 +265,13 @@
       <div id="detail"><div class="empty">Алхам сонгоно уу</div></div>
     </div>
   </div>
+
+<dialog id="adDlg" class="ad-dlg">
+  <div class="ad-head"><h2>Аль барааны зараас орж ирэх вэ?</h2><button type="button" class="icon-btn" id="adClose" title="Хаах">✕</button></div>
+  <input id="adSearch" type="search" placeholder="Бараа хайх…" autocomplete="off">
+  <div id="adList" class="ad-list"></div>
+  <label class="ad-fresh"><input type="checkbox" id="adFresh" checked> Шинэ хэрэглэгчээр эхлэх (өмнөх яриаг цэвэрлэнэ)</label>
+</dialog>
 
 <dialog id="dlg">
   <form method="dialog">
@@ -547,20 +585,31 @@ function bubble(cls, body, meta) {
   const d = document.createElement("div"); d.className = "m " + cls; d.textContent = body; msgs.appendChild(d);
   if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; msgs.appendChild(m); }
   msgs.scrollTop = msgs.scrollHeight;
+  return d;
 }
+function imgBubble(url) {
+  const im = document.createElement("img"); im.className = "m-img"; im.src = url; im.alt = "";
+  im.onerror = () => im.remove();
+  msgs.appendChild(im); im.onload = () => msgs.scrollTop = msgs.scrollHeight;
+}
+const api = (payload) => fetch(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", "x-test-token": token },
+  body: JSON.stringify({ sessionId: $("session").value.trim() || "me", ...payload }) });
+
+let pendingAd = null; // зар дээр дарсны дараах эхний мессежтэй хамт referral явна
 async function send(msg) {
   msg = msg.trim();
   if (!msg) return;
   if (!token) { askToken(); return; }
+  document.querySelectorAll(".qr").forEach((q) => q.remove());
   bubble("me", msg);
   $("text").value = ""; $("send").disabled = true;
   const ty = document.createElement("div"); ty.className = "typing"; ty.textContent = "бот бичиж байна…"; msgs.appendChild(ty);
   msgs.scrollTop = msgs.scrollHeight;
   running(true);
   const t0 = performance.now();
+  const ad = pendingAd; pendingAd = null;
   try {
-    const r = await fetch(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", "x-test-token": token },
-      body: JSON.stringify({ sessionId: $("session").value.trim() || "me", chatInput: msg }) });
+    const r = await api({ chatInput: msg, ...(ad ? { ad_title: ad } : {}) });
     const data = await r.json().catch(() => ({}));
     const sec = ((performance.now() - t0) / 1000).toFixed(1) + " сек";
     running(false);
@@ -569,7 +618,11 @@ async function send(msg) {
       token = ""; sessionStorage.removeItem("corelink_test_token"); setTok(); paint(null); return;
     }
     if (!r.ok) { bubble("err", `Алдаа (${r.status}): ${data.error || "тодорхойгүй"}`); paint(null); return; }
-    bubble("bot", data.output || "(хариу хоосон — бот чимээгүй)", sec);
+    // Тест горимд бот барааны зургийг "[зураг: url , url]" гэж хавсаргадаг → Messenger шиг зураг болгож харуулна
+    const out = String(data.output || "");
+    const m = out.match(/\n*\[зураг: ([^\]]+)\]\s*$/);
+    if (m) m[1].split(" , ").map((u) => u.trim()).filter(Boolean).slice(0, 3).forEach(imgBubble);
+    bubble("bot", (m ? out.slice(0, m.index) : out).trim() || "(хариу хоосон — бот чимээгүй)", sec + (ad ? " · зараас: " + ad : ""));
     paint(data.trace);
     lastRun = buildRun(msg, data); selKey = null; renderSteps();
     const agent = (data.trace || []).find((s) => s.node === "Claude agent → reply");
@@ -581,14 +634,85 @@ async function send(msg) {
     running(false); paint(null);
     bubble("err", "Сүлжээний алдаа: " + e.message);
   } finally {
-    ty.remove(); $("send").disabled = false; $("text").focus();
+    ty.remove(); $("send").disabled = false; $("text").placeholder = "Мессеж бичих…"; $("text").focus();
   }
 }
 $("form").addEventListener("submit", (e) => { e.preventDefault(); send($("text").value); });
 document.querySelectorAll(".quick button").forEach((b) => b.onclick = () => {
-  if (b.dataset.fill) { $("text").value = b.dataset.fill; $("text").focus(); } else send(b.dataset.q);
+  if (b.dataset.ad) openAds();
+  else if (b.dataset.fill) { $("text").value = b.dataset.fill; $("text").focus(); } else send(b.dataset.q);
 });
 $("clear").onclick = () => send("/reset");
+
+// ---------- Зараас орж ирэх (Click-to-Messenger зар) ----------
+let catalog = null, pageName = "Page";
+const fmt = (n) => Number(n || 0).toLocaleString("en-US") + "₮";
+async function openAds() {
+  if (!token) { askToken(); return; }
+  $("adDlg").showModal();
+  $("adSearch").value = ""; $("adSearch").focus();
+  if (!catalog) {
+    $("adList").innerHTML = '<div class="ad-empty">Бараа ачаалж байна…</div>';
+    try {
+      const r = await api({ action: "catalog" });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || r.status);
+      catalog = d.products || []; pageName = d.page || pageName;
+    } catch (e) { $("adList").innerHTML = ""; $("adList").append(Object.assign(document.createElement("div"), { className: "ad-empty", textContent: "Алдаа: " + e.message })); return; }
+  }
+  renderAds();
+}
+function renderAds() {
+  const q = $("adSearch").value.trim().toLowerCase();
+  const list = catalog.filter((p) => !q || p.name.toLowerCase().includes(q)).slice(0, 80);
+  const box = $("adList"); box.innerHTML = "";
+  if (!list.length) { box.innerHTML = '<div class="ad-empty">Олдсонгүй</div>'; return; }
+  for (const p of list) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "ad-item";
+    const im = document.createElement(p.image_url ? "img" : "div"); im.className = "ad-thumb";
+    if (p.image_url) { im.src = p.image_url; im.alt = ""; im.loading = "lazy"; }
+    const t = document.createElement("div"); t.className = "ad-txt";
+    t.append(Object.assign(document.createElement("b"), { textContent: p.name }),
+      Object.assign(document.createElement("span"), { textContent: fmt(p.price) + (p.stock === 0 ? " · дууссан" : "") }));
+    b.append(im, t);
+    b.onclick = () => { $("adDlg").close(); startFromAd(p); };
+    box.appendChild(b);
+  }
+}
+$("adSearch").addEventListener("input", renderAds);
+$("adbtn").onclick = openAds;
+$("adClose").onclick = () => $("adDlg").close();
+
+async function startFromAd(p) {
+  if ($("adFresh").checked) {
+    // Шинэ хэрэглэгчээр: серверийн түүхийг цэвэрлээд дэлгэцийг шинэчилнэ
+    try { await api({ chatInput: "/reset" }); } catch { /* сүлжээ — үргэлжлүүлнэ */ }
+    msgs.innerHTML = ""; paint(null);
+  }
+  $("hint")?.remove();
+  // Зарын мэндчилгээ: Messenger-т FB өөрөө харуулдаг хэсэг (ботын түүхэнд орохгүй)
+  const wrap = document.createElement("div"); wrap.className = "ad-msg";
+  const sep = document.createElement("div"); sep.className = "ad-sep"; sep.textContent = "📣 Та зар дээр дарж орж ирлээ · " + pageName;
+  wrap.appendChild(sep);
+  if (p.description) wrap.appendChild(Object.assign(document.createElement("div"), { className: "m bot", textContent: p.description }));
+  const card = document.createElement("div"); card.className = "ad-card";
+  if (p.image_url) { const im = document.createElement("img"); im.src = p.image_url; im.alt = ""; im.onload = () => msgs.scrollTop = msgs.scrollHeight; card.appendChild(im); }
+  const body = document.createElement("div"); body.className = "ad-body";
+  body.append(Object.assign(document.createElement("b"), { textContent: p.name }),
+    Object.assign(document.createElement("div"), { className: "ad-price", textContent: "ҮНЭ = " + fmt(p.price) }),
+    Object.assign(document.createElement("div"), { className: "ad-note", textContent: "Захиалах бол утасны дугаараа үлдээгээрэй." }));
+  card.appendChild(body); wrap.appendChild(card);
+  msgs.appendChild(wrap);
+  const qr = document.createElement("div"); qr.className = "qr";
+  for (const t of ["Захиалах", "Дэлгэрэнгүй мэдээлэл", "Хүргэлт хэд хоног вэ?"]) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.onclick = () => send(t);
+    qr.appendChild(b);
+  }
+  msgs.appendChild(qr);
+  msgs.scrollTop = msgs.scrollHeight;
+  pendingAd = p.name;
+  $("text").placeholder = "Зарын дараах эхний мессеж…"; $("text").focus();
+}
 
 // ---------- Layout: Logs-ийн байрлал, хэмжээ (localStorage-д хадгална) ----------
 const LKEY = "corelink_test_layout";

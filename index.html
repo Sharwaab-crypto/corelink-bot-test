@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>CoreLink Messenger × Claude — тест</title>
+<style>
+  :root {
+    --bg: #1f1f1f; --canvas: #262626; --dot: #3a3a3a; --panel: #1b1b1b; --line: #333; --text: #e8e8e8; --muted: #9a9a9a;
+    --node: #2e2e2e; --node-line: #474747; --pink: #ff6d8a; --orange: #f5a623; --blue: #0a7cff;
+    --ok: #3ec27a; --err: #ff5c5c; --skip: #9a9a9a; --bot: #2f2f2f;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  /* Layout: Logs-ийн байрлал body-ийн class-аар солигдоно. Хэмжээ нь CSS хувьсагч (чирж өөрчилнө). */
+  body { --bh: 300px; --cw: 38%; --lw: 440px;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text);
+    display: grid; overflow: hidden; }
+  body.L-bottom { grid-template: "top top" 48px "canvas canvas" minmax(160px, 1fr) "chat logs" var(--bh) / var(--cw) 1fr; }
+  body.L-right  { grid-template: "top top" 48px "canvas logs" minmax(160px, 1fr) "chat logs" var(--bh) / 1fr var(--lw); }
+  body.L-left   { grid-template: "top top" 48px "logs canvas" minmax(160px, 1fr) "logs chat" var(--bh) / var(--lw) 1fr; }
+  body.L-top    { grid-template: "top top" 48px "logs logs" var(--bh) "canvas chat" minmax(160px, 1fr) / 1fr var(--cw); }
+  body.L-float  { grid-template: "top" 48px "canvas" minmax(160px, 1fr) "chat" var(--bh) / 1fr; }
+  .top { grid-area: top; } .canvas { grid-area: canvas; } #chatPane { grid-area: chat; } #logsPane { grid-area: logs; }
+  body.dragging, body.dragging * { user-select: none; }
+  button, input { font: inherit; color: inherit; }
+
+  /* Top bar */
+  .top { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .top h1 { font-size: 14px; font-weight: 600; margin: 0; }
+  .top .crumb { color: var(--muted); }
+  .top .sp { flex: 1; }
+  .pill { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--err); display: inline-block; }
+  .dot.on { background: var(--ok); }
+  .btn { border: 1px solid var(--node-line); background: var(--node); border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+  .btn:hover { border-color: #666; }
+
+  /* Canvas */
+  .canvas { position: relative; overflow: hidden; background-color: var(--canvas);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 20px 20px; }
+  .canvas { cursor: grab; touch-action: none; }
+  .canvas.panning { cursor: grabbing; }
+  .stage { position: absolute; left: 0; top: 0; width: 1000px; height: 380px; transform-origin: 0 0; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .edge { fill: none; stroke: #5a5a5a; stroke-width: 1.6; }
+  .edge.run { stroke: var(--ok); stroke-width: 2; }
+  .node { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 12px; background: var(--node);
+    border: 1.5px solid var(--node-line); display: grid; place-items: center; cursor: pointer; transition: border-color .2s, box-shadow .2s; }
+  .node.trig { border-radius: 24px 12px 12px 24px; }
+  .node:hover { border-color: #777; }
+  .node.ok { border-color: var(--ok); }
+  .node.error { border-color: var(--err); }
+  .node.skip { border-color: var(--skip); border-style: dashed; }
+  .node.sel { box-shadow: 0 0 0 3px rgba(10,124,255,.45); }
+  .node.running { border-color: var(--orange); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 4px rgba(245,166,35,.25); } }
+  .node .ic { font: 600 22px/1 ui-monospace, Consolas, monospace; }
+  .node .ic.code { color: var(--orange); }
+  .node .ic.hook { color: var(--pink); }
+  .node .ic.chat { color: #ddd; }
+  .node .lbl { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 500; text-align: center; }
+  .node .ms { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }
+  .node .badge { position: absolute; right: -7px; bottom: -7px; width: 18px; height: 18px; border-radius: 50%; display: none;
+    place-items: center; font-size: 11px; color: #111; font-weight: 700; }
+  .node.ok .badge { display: grid; background: var(--ok); }
+  .node.error .badge { display: grid; background: var(--err); }
+  .node .bolt { position: absolute; left: -22px; top: 50%; transform: translateY(-50%); color: var(--orange); font-size: 14px; }
+  .legend { position: absolute; right: 14px; bottom: 12px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .ctrls { position: absolute; left: 14px; bottom: 10px; display: flex; gap: 4px; padding: 4px; border-radius: 10px;
+    background: rgba(30,30,30,.85); border: 1px solid var(--node-line); cursor: default; }
+  .ctrls button { width: 30px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--text); cursor: pointer; font-size: 15px; }
+  .ctrls button:hover { background: #3a3a3a; }
+
+  /* ---- Хөдөлгөөн ---- */
+  .node { cursor: grab; touch-action: none; }
+  .node.intro { animation: nodeIn .45s cubic-bezier(.2,.9,.3,1.3) both; }
+  .node:hover { box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .node.dragging { cursor: grabbing; z-index: 10; box-shadow: 0 12px 28px rgba(0,0,0,.6); border-color: #8a8a8a; transition: none; }
+  @keyframes nodeIn { from { opacity: 0; transform: scale(.55) translateY(10px); } }
+  .node.pop { animation: pop .5s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.14); box-shadow: 0 0 0 8px rgba(62,194,122,.25); } 100% { transform: scale(1); } }
+  .node.error.pop { animation-name: shake; }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+  .node.ok .badge, .node.error .badge { animation: badgeIn .35s .15s cubic-bezier(.2,.9,.3,1.6) both; }
+  @keyframes badgeIn { from { transform: scale(0); } }
+  .edge.flow { stroke: var(--orange); stroke-dasharray: 6 6; animation: flow .5s linear infinite; }
+  .edge.flow.arrow { stroke-dasharray: none; animation: none; }
+  @keyframes flow { to { stroke-dashoffset: -12; } }
+  .edge.run { transition: stroke .3s; }
+  .packet { fill: #7dffb5; filter: drop-shadow(0 0 6px #3ec27a) drop-shadow(0 0 2px #fff); }
+  .node .tools { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+  .chip { font-size: 10.5px; font-weight: 500; padding: 1px 7px; border-radius: 9px; background: #2b3445; color: #b9d1ff;
+    border: 1px solid #3d4d68; animation: chipIn .4s cubic-bezier(.2,.9,.3,1.3) both; }
+  @keyframes chipIn { from { opacity: 0; transform: translateY(-6px) scale(.8); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* Panels */
+  .pane { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel);
+    border-top: 1px solid var(--line); }
+  #logsPane { border-left: 1px solid var(--line); }
+  body.L-left #logsPane { border-left: 0; border-right: 1px solid var(--line); }
+  body.L-top #logsPane { border-left: 0; border-bottom: 1px solid var(--line); }
+  body.L-top #chatPane { border-left: 1px solid var(--line); }
+
+  /* Чирэх бариулууд */
+  .h { position: absolute; z-index: 5; }
+  .h:hover, .h.on { background: var(--blue); }
+  .h.y { left: 0; right: 0; height: 6px; cursor: row-resize; }
+  .h.x { top: 0; bottom: 0; width: 6px; cursor: col-resize; }
+  .h.t { top: -3px; } .h.b { bottom: -3px; } .h.l { left: -3px; } .h.r { right: -3px; }
+  .h { display: none; }
+  body.L-bottom #chatPane .h.t, body.L-bottom #logsPane .h.t, body.L-bottom #logsPane .h.l,
+  body.L-right #chatPane .h.t, body.L-right #logsPane .h.l,
+  body.L-left #chatPane .h.t, body.L-left #logsPane .h.r,
+  body.L-top #logsPane .h.b, body.L-top #chatPane .h.l,
+  body.L-float #chatPane .h.t { display: block; }
+
+  /* Хөвөгч цонх */
+  body.L-float #logsPane { position: fixed; z-index: 20; border: 1px solid var(--node-line); border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55); overflow: hidden; resize: both; min-width: 360px; min-height: 200px; }
+  body.L-float #logsPane .phead { cursor: move; background: #232323; }
+
+  /* Хажуу талд нарийн үед алхмууд дээр, дэлгэрэнгүй доор */
+  body.L-right .logs, body.L-left .logs { grid-template-columns: 1fr; grid-template-rows: minmax(120px, 38%) 1fr; }
+  body.L-right #steps, body.L-left #steps { border-right: 0; border-bottom: 1px solid var(--line); }
+
+  .lay { display: flex; gap: 2px; }
+  .lay button { border: 1px solid transparent; background: none; color: var(--muted); border-radius: 4px; width: 26px; height: 22px;
+    cursor: pointer; display: grid; place-items: center; padding: 0; }
+  .lay button:hover { color: var(--text); border-color: var(--node-line); }
+  .lay button.on { color: var(--text); background: #2b3445; border-color: #3d4d68; }
+  .lay svg { width: 16px; height: 16px; }
+  .phead { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .phead .sp { flex: 1; }
+  .phead .sub { font-weight: 400; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .phead input { width: 90px; padding: 2px 6px; background: var(--node); border: 1px solid var(--node-line); border-radius: 4px; }
+  .icon-btn { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; font-size: 14px; }
+  .icon-btn:hover { color: var(--text); }
+
+  #msgs { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .m { max-width: 85%; padding: 7px 11px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; font-size: 13.5px; }
+  .m.me { align-self: flex-end; background: var(--blue); color: #fff; border-bottom-right-radius: 4px; }
+  .m.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+  .m.err { align-self: stretch; max-width: none; background: #3b1f1f; color: #ff9a9a; border-radius: 6px; font-size: 12.5px; }
+  .meta { font-size: 11px; color: var(--muted); align-self: flex-start; margin: -2px 0 4px 4px; }
+  .typing { color: var(--muted); font-size: 12px; align-self: flex-start; }
+  .hint { margin: auto; color: var(--muted); text-align: center; line-height: 1.8; }
+  .hint code { background: var(--node); padding: 1px 6px; border-radius: 4px; }
+  .quick { display: flex; gap: 6px; padding: 6px 14px 0; flex-wrap: wrap; }
+  .quick button { border: 1px solid var(--node-line); background: var(--node); border-radius: 12px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  #form { display: flex; gap: 8px; padding: 8px 14px 12px; }
+  #text { flex: 1; padding: 9px 12px; background: var(--node); border: 1px solid var(--node-line); border-radius: 8px; outline: none; }
+  #text:focus { border-color: var(--blue); }
+  #send { border: 0; background: var(--blue); color: #fff; border-radius: 8px; padding: 0 16px; cursor: pointer; }
+  #send:disabled { opacity: .5; }
+
+  .logs { flex: 1; display: grid; grid-template-columns: minmax(220px, 34%) 1fr; min-height: 0; }
+  #steps { overflow-y: auto; border-right: 1px solid var(--line); padding: 6px 0; }
+  .run-h { padding: 6px 14px 2px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .st { display: flex; align-items: center; gap: 8px; padding: 5px 14px; cursor: pointer; }
+  .st:hover { background: #262626; }
+  .st.sel { background: #2b3445; }
+  .st.sub { padding-left: 34px; color: #cfcfcf; }
+  .st .s { width: 14px; text-align: center; font-weight: 700; }
+  .st .s.ok { color: var(--ok); } .st .s.error { color: var(--err); } .st .s.skip { color: var(--skip); }
+  .st .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st .t { color: var(--muted); font-size: 11px; }
+  #detail { overflow: auto; padding: 10px 14px; }
+  #detail h3 { margin: 0 0 8px; font-size: 13px; }
+  #detail pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #d6d6d6; }
+  .empty { color: var(--muted); display: grid; place-items: center; height: 100%; text-align: center; }
+  .k { color: #9cdcfe; } .s_ { color: #ce9178; } .num { color: #b5cea8; } .b { color: #569cd6; }
+
+  dialog { border: 1px solid var(--node-line); border-radius: 10px; background: var(--panel); color: var(--text); padding: 20px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h2 { margin: 0 0 6px; font-size: 15px; }
+  dialog p { margin: 0 0 12px; color: var(--muted); }
+  dialog input { width: 100%; padding: 8px 10px; background: var(--node); border: 1px solid var(--node-line); border-radius: 6px; }
+  dialog .row { display: flex; justify-content: flex-end; margin-top: 12px; }
+  dialog .row button { border: 0; background: var(--blue); color: #fff; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1><span class="crumb">Supabase Edge /</span> CoreLink Messenger × Claude</h1>
+  <span class="sp"></span>
+  <span class="pill"><span id="tokdot" class="dot"></span><span id="tokst">token алга</span></span>
+  <button class="btn" id="tokbtn" type="button">Token</button>
+</div>
+
+<div class="canvas" id="canvas">
+  <div class="stage" id="stage"><svg id="edges"></svg></div>
+  <div class="ctrls">
+    <button type="button" id="c-fit" title="Бүгдийг харуулах">⛶</button>
+    <button type="button" id="c-in" title="Томруулах">＋</button>
+    <button type="button" id="c-out" title="Жижигрүүлэх">－</button>
+    <button type="button" id="c-reset" title="Node-уудыг анхны байрлалд нь буцаах">↺</button>
+  </div>
+  <div class="legend">Node-ийг чирж зөөнө · дэвсгэрийг чирж гүйлгэнэ · дугуйгаар томруулна · дарвал Logs-д харагдана</div>
+</div>
+
+  <div class="pane" id="chatPane">
+    <div class="h y t" data-h="chat-t"></div><div class="h x l" data-h="chat-l"></div>
+    <div class="phead">Chat <span class="sp"></span>
+      <span class="sub">Session <input id="session" value="me"></span>
+      <button class="icon-btn" id="clear" title="Шинэ яриа (/reset)">↺</button>
+    </div>
+    <div id="msgs">
+      <div class="hint" id="hint">Мессеж бичээд Enter дарна<br><code>/ref Витамин C</code> зараас орж ирсэн мэт · <code>/reset</code> цэвэрлэх<br>Дугаар, хаяг өгвөл ERP-д <b>жинхэнэ</b> захиалга үүснэ</div>
+    </div>
+    <div class="quick">
+      <button type="button" data-q="Сайн байна уу">Сайн байна уу</button>
+      <button type="button" data-q="Ямар бараа байна?">Ямар бараа байна?</button>
+      <button type="button" data-fill="/ref ">/ref …</button>
+    </div>
+    <form id="form"><input id="text" autocomplete="off" placeholder="Мессеж бичих…"><button id="send">Илгээх</button></form>
+  </div>
+  <div class="pane" id="logsPane">
+    <div class="h y t" data-h="logs-t"></div><div class="h y b" data-h="logs-b"></div>
+    <div class="h x l" data-h="logs-l"></div><div class="h x r" data-h="logs-r"></div>
+    <div class="phead" id="logsHead">Logs <span class="sub" id="runinfo"></span><span class="sp"></span>
+      <span class="lay" id="lay" title="Logs-ийн байрлал">
+        <button type="button" data-l="bottom" title="Доор"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><rect x="8" y="9" width="6.5" height="5" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" data-l="right" title="Баруун"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><rect x="10" y="2" width="4.5" height="12" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" data-l="left" title="Зүүн"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><rect x="1.5" y="2" width="4.5" height="12" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" data-l="top" title="Дээр"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><rect x="1.5" y="2" width="13" height="4.5" fill="currentColor" stroke="none"/></svg></button>
+        <button type="button" data-l="float" title="Хөвөгч цонх (чирж зөөнө, баруун доод булангаар томруулна)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2" width="13" height="12" rx="1.5" stroke-dasharray="2 1.5"/><rect x="5" y="5" width="7" height="5.5" rx="1" fill="currentColor" stroke="none"/></svg></button>
+      </span>
+    </div>
+    <div class="logs">
+      <div id="steps"><div class="empty">Мессеж илгээхэд алхмууд энд гарна</div></div>
+      <div id="detail"><div class="empty">Алхам сонгоно уу</div></div>
+    </div>
+  </div>
+
+<dialog id="dlg">
+  <form method="dialog">
+    <h2>TEST_TOKEN</h2>
+    <p>set-secrets.ps1-ийн шараар хэвлэсэн TEST_TOKEN. Зөвхөн энэ табд хадгалагдана.</p>
+    <input id="tok" type="password" autocomplete="off">
+    <div class="row"><button value="ok">Хадгалах</button></div>
+  </form>
+</dialog>
+
+<script>
+const ENDPOINT = "https://eeurdykmdsihbufsfybf.supabase.co/functions/v1/messenger-bot?test=1";
+const $ = (id) => document.getElementById(id);
+
+// ---------- Урсгалын зураг (n8n workflow-тэй ижил) ----------
+const NODES = [
+  { id: "fbget",   x: 110, y: 120, ic: "hook", label: "FB Verify (GET)", trig: true },
+  { id: "cfgget",  x: 290, y: 50,  ic: "code", label: "⚙ Тохиргоо (GET)" },
+  { id: "respond", x: 450, y: 50,  ic: "hook", label: "Respond challenge" },
+  { id: "chat",    x: 640, y: 50,  ic: "chat", label: "Тест чат", trig: true, trace: "Тест чат" },
+  { id: "testmsg", x: 640, y: 165, ic: "code", label: "Тест → мессеж", trace: "Тест → мессеж" },
+  { id: "fbpost",  x: 110, y: 290, ic: "hook", label: "FB Messages (POST)", trig: true },
+  { id: "cfg",     x: 300, y: 290, ic: "code", label: "⚙ Тохиргоо", trace: "Тохиргоо" },
+  { id: "parse",   x: 470, y: 315, ic: "code", label: "Parse", trace: "Parse" },
+  { id: "load",    x: 640, y: 315, ic: "code", label: "Load context (Supabase)", trace: "Load context (Supabase)" },
+  { id: "agent",   x: 830, y: 220, ic: "code", label: "Claude agent → reply", trace: "Claude agent → reply" },
+];
+const EDGES = [["fbget","cfgget"],["cfgget","respond"],["chat","testmsg"],["testmsg","cfg"],["fbpost","cfg"],["cfg","parse"],["parse","load"],["load","agent"]];
+const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+const GLYPH = { hook: "⚓", code: "{ }", chat: "💬" };
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sleep = (ms) => new Promise((r) => setTimeout(r, REDUCED ? 0 : ms));
+const canvas = $("canvas"), stage = $("stage"), svg = $("edges");
+
+// Node-уудын байрлал, харагдац (pan/zoom) хадгалагдана
+const NKEY = "corelink_test_nodes";
+const DEFPOS = Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }]));
+try { const p = JSON.parse(localStorage.getItem(NKEY) || "{}"); for (const n of NODES) if (p[n.id]) Object.assign(n, p[n.id]); } catch { /* эвдэрсэн утга */ }
+const savePos = () => { try { localStorage.setItem(NKEY, JSON.stringify(Object.fromEntries(NODES.map((n) => [n.id, { x: n.x, y: n.y }])))); } catch { /* */ } };
+let view = { x: 0, y: 0, z: 1 };
+const applyView = () => { stage.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.z})`; };
+
+// Ажилласан холбоосууд (дахин зурахад хадгалагдана)
+const edgeState = new Map(); // "a-b" → "run" | "flow"
+
+NODES.forEach((n, i) => {
+  const d = document.createElement("div");
+  d.className = "node intro" + (n.trig ? " trig" : "");
+  d.id = "n-" + n.id;
+  d.style.left = n.x + "px"; d.style.top = n.y + "px";
+  d.style.animationDelay = (REDUCED ? 0 : i * 60) + "ms";
+  d.addEventListener("animationend", () => { d.classList.remove("intro"); d.style.animationDelay = ""; }, { once: true });
+  d.innerHTML = (n.trig ? '<span class="bolt">⚡</span>' : "") +
+    `<span class="ic ${n.ic}">${GLYPH[n.ic]}</span><span class="badge">✓</span>` +
+    `<span class="lbl">${n.label}<span class="ms"></span><span class="tools"></span></span>`;
+  d.addEventListener("pointerdown", (e) => nodeDown(e, n, d));
+  stage.appendChild(d);
+});
+
+/** n8n маягийн холбоос: урагш бол муруй, буцах бол тэгш өнцөгт тойруу зам. */
+function edgePath(A, B) {
+  const x1 = A.x + 32, y1 = A.y, x2 = B.x - 32, y2 = B.y;
+  if (x2 > x1 + 30) {
+    const k = Math.max(40, (x2 - x1) / 2);
+    return `M${x1},${y1} C${x1 + k},${y1} ${x2 - k},${y2} ${x2},${y2}`;
+  }
+  // Хоёр node-ийн хооронд сул зай байвал дундуур, үгүй бол доогуур нь тойрно
+  const gap = Math.abs(y2 - y1);
+  const ch = gap > 110 ? (y1 + y2) / 2 : Math.max(y1, y2) + 75;
+  const r = 10, xo = x1 + 24, xi = x2 - 24;
+  const s1 = Math.sign(ch - y1) || 1, s2 = Math.sign(y2 - ch) || 1;
+  return `M${x1},${y1} H${xo - r} Q${xo},${y1} ${xo},${y1 + r * s1} V${ch - r * s1} Q${xo},${ch} ${xo - r},${ch}` +
+    ` H${xi + r} Q${xi},${ch} ${xi},${ch + r * s2} V${y2 - r * s2} Q${xi},${y2} ${xi + r},${y2} H${x2}`;
+}
+function drawEdges(intro = false) {
+  svg.innerHTML = "";
+  for (const [a, b] of EDGES) {
+    const A = byId[a], B = byId[b], key = `${a}-${b}`;
+    const cls = "edge " + (edgeState.get(key) || "");
+    const p = document.createElementNS(SVGNS, "path");
+    p.setAttribute("d", edgePath(A, B)); p.setAttribute("class", cls); p.id = "e-" + key;
+    svg.appendChild(p);
+    const x2 = B.x - 32, y2 = B.y;
+    const ar = document.createElementNS(SVGNS, "path");
+    ar.setAttribute("d", `M${x2 - 7},${y2 - 4.5} L${x2},${y2} L${x2 - 7},${y2 + 4.5}`);
+    ar.setAttribute("class", cls + " arrow"); ar.id = "a-" + key;
+    svg.appendChild(ar);
+    if (intro && !REDUCED) { // ачаалахад холбоос зурагдаж гарч ирнэ
+      const len = p.getTotalLength();
+      p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+      p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+        { duration: 700, delay: 350 + EDGES.findIndex((e) => e[0] === a && e[1] === b) * 70, easing: "ease-out", fill: "forwards" })
+        .finished.then(() => { p.style.strokeDasharray = ""; p.style.strokeDashoffset = ""; });
+    }
+  }
+}
+drawEdges(true);
+function setEdge(a, b, state) {
+  if (state) edgeState.set(`${a}-${b}`, state); else edgeState.delete(`${a}-${b}`);
+  for (const pre of ["e-", "a-"]) {
+    const el = $(pre + a + "-" + b);
+    if (el) { el.classList.remove("run", "flow"); if (state) el.classList.add(state); }
+  }
+}
+
+/** Бүх node харагдахаар төвлөрүүлэх. */
+function fit() {
+  const c = canvas.getBoundingClientRect();
+  const xs = NODES.map((n) => n.x), ys = NODES.map((n) => n.y);
+  const minX = Math.min(...xs) - 90, maxX = Math.max(...xs) + 110, minY = Math.min(...ys) - 50, maxY = Math.max(...ys) + 110;
+  const z = Math.min(c.width / (maxX - minX), (c.height - 40) / (maxY - minY), 1.3);
+  view = { z, x: (c.width - (maxX - minX) * z) / 2 - minX * z, y: (c.height - 40 - (maxY - minY) * z) / 2 - minY * z + 4 };
+  applyView();
+}
+let userMoved = false;
+new ResizeObserver(() => { if (!userMoved) fit(); }).observe(canvas);
+
+// ----- Node чирэх (4px-ээс бага хөдөлвөл энгийн дарах = сонгох) -----
+function nodeDown(e, n, el) {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y;
+  let moved = false;
+  el.setPointerCapture(e.pointerId);
+  const move = (ev) => {
+    const dx = (ev.clientX - sx) / view.z, dy = (ev.clientY - sy) / view.z;
+    if (!moved && Math.hypot(dx, dy) * view.z < 4) return;
+    if (!moved) { moved = true; el.classList.add("dragging"); }
+    n.x = Math.round((ox + dx) / 10) * 10; n.y = Math.round((oy + dy) / 10) * 10; // 10px-ийн торонд наалдана
+    el.style.left = n.x + "px"; el.style.top = n.y + "px";
+    drawEdges();
+  };
+  const up = () => {
+    el.releasePointerCapture(e.pointerId);
+    el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up);
+    el.classList.remove("dragging");
+    if (moved) savePos(); else selectNode(n);
+  };
+  el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+}
+
+// ----- Дэвсгэрийг чирж гүйлгэх, хулганы дугуйгаар томруулах -----
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest(".node, .ctrls")) return;
+  const sx = e.clientX, sy = e.clientY, o = { ...view };
+  canvas.classList.add("panning"); canvas.setPointerCapture(e.pointerId);
+  const move = (ev) => { view.x = o.x + ev.clientX - sx; view.y = o.y + ev.clientY - sy; userMoved = true; applyView(); };
+  const up = () => { canvas.classList.remove("panning"); canvas.removeEventListener("pointermove", move); canvas.removeEventListener("pointerup", up); };
+  canvas.addEventListener("pointermove", move); canvas.addEventListener("pointerup", up);
+});
+function zoomAt(f, cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  cx ??= r.width / 2; cy ??= r.height / 2;
+  const z = Math.min(2.5, Math.max(0.3, view.z * f));
+  view.x = cx - (cx - view.x) * (z / view.z); view.y = cy - (cy - view.y) * (z / view.z); view.z = z;
+  userMoved = true;
+  stage.style.transition = "transform .15s ease-out"; applyView();
+  setTimeout(() => stage.style.transition = "", 160);
+}
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+$("c-fit").onclick = () => { userMoved = false; stage.style.transition = "transform .35s ease"; fit(); setTimeout(() => stage.style.transition = "", 360); };
+$("c-in").onclick = () => zoomAt(1.2);
+$("c-out").onclick = () => zoomAt(1 / 1.2);
+$("c-reset").onclick = () => {
+  for (const n of NODES) {
+    Object.assign(n, DEFPOS[n.id]);
+    const el = $("n-" + n.id);
+    el.animate([{ left: el.style.left, top: el.style.top }, { left: n.x + "px", top: n.y + "px" }], { duration: REDUCED ? 0 : 400, easing: "ease-in-out" });
+    el.style.left = n.x + "px"; el.style.top = n.y + "px";
+  }
+  try { localStorage.removeItem(NKEY); } catch { /* */ }
+  drawEdges(); $("c-fit").click();
+};
+
+// ----- Төлөв, анимэйшн -----
+const TEST_PATH = ["chat", "testmsg", "cfg", "parse", "load", "agent"]; // тест чатын явах зам (графын дарааллаар)
+function clearNodes() {
+  for (const n of NODES) {
+    const el = $("n-" + n.id);
+    el.classList.remove("ok", "error", "skip", "running", "pop");
+    el.querySelector(".ms").textContent = "";
+    el.querySelector(".tools").innerHTML = "";
+  }
+  for (const [a, b] of EDGES) setEdge(a, b, null);
+}
+function markNode(id, s) {
+  const el = $("n-" + id);
+  el.classList.remove("running");
+  el.classList.add(s.status);
+  el.querySelector(".badge").textContent = s.status === "error" ? "!" : "✓";
+  el.querySelector(".ms").textContent = s.ms + " ms";
+  if (!REDUCED) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  const tools = (s.data && s.data.rounds || []).flatMap((r) => r.tools.map((t) => t.name));
+  el.querySelector(".tools").innerHTML = tools.map((t, i) => `<span class="chip" style="animation-delay:${i * 120}ms">🔧 ${t}</span>`).join("");
+}
+/** Холбоосоор гэрэлтэх цэг гүйлгэнэ. */
+function packet(a, b, ms) {
+  const p = $("e-" + a + "-" + b);
+  if (!p || REDUCED) return Promise.resolve();
+  const len = p.getTotalLength();
+  const dot = document.createElementNS(SVGNS, "circle");
+  dot.setAttribute("r", 5); dot.setAttribute("class", "packet");
+  svg.appendChild(dot);
+  return new Promise((resolve) => {
+    let fin = false;
+    const done = () => { if (!fin) { fin = true; dot.remove(); resolve(); } };
+    setTimeout(done, ms + 120); // таб далд байхад rAF зогсдог тул цагаар баталгаажуулна
+    const t0 = performance.now();
+    const step = (t) => {
+      if (fin) return;
+      const k = Math.min(1, (t - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      const pt = p.getPointAtLength(e * len);
+      dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
+      if (k < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+}
+let runToken = 0;
+function running(on) {
+  runToken++;
+  if (on) clearNodes();
+  for (const id of TEST_PATH) $("n-" + id).classList.toggle("running", on);
+  for (let i = 0; i < TEST_PATH.length - 1; i++) setEdge(TEST_PATH[i], TEST_PATH[i + 1], on ? "flow" : null);
+}
+/** Хариу ирсний дараа алхмуудыг дарааллаар нь "тоглуулна". */
+async function animateRun(trace) {
+  const my = ++runToken;
+  clearNodes();
+  const byNode = new Map((trace || []).map((s) => [s.node, s]));
+  const path = TEST_PATH.filter((id) => byNode.has(byId[id].trace));
+  for (let i = 0; i < path.length; i++) {
+    if (my !== runToken) return;
+    const id = path[i];
+    markNode(id, byNode.get(byId[id].trace));
+    const next = path[i + 1];
+    if (next && EDGES.some(([a, b]) => a === id && b === next)) {
+      setEdge(id, next, "run");
+      await packet(id, next, 380);
+    } else await sleep(150);
+  }
+}
+const paint = (trace) => trace ? animateRun(trace) : (runToken++, clearNodes());
+
+// ---------- Logs ----------
+let lastRun = null, selKey = null;
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+function hl(obj) {
+  return esc(JSON.stringify(obj, null, 2))
+    .replace(/"([^"\\]*(?:\\.[^"\\]*)*)":/g, '<span class="k">"$1"</span>:')
+    .replace(/: "([^"\\]*(?:\\.[^"\\]*)*)"/g, ': <span class="s_">"$1"</span>')
+    .replace(/: (-?\d+\.?\d*)/g, ': <span class="num">$1</span>')
+    .replace(/: (true|false|null)/g, ': <span class="b">$1</span>');
+}
+function renderSteps() {
+  const box = $("steps");
+  if (!lastRun) return;
+  box.innerHTML = `<div class="run-h">${esc(lastRun.input)} · ${lastRun.ms} ms</div>`;
+  lastRun.items.forEach((it, i) => {
+    const d = document.createElement("div");
+    d.className = "st" + (it.sub ? " sub" : "") + (selKey === i ? " sel" : "");
+    const mark = it.status === "ok" ? "✓" : it.status === "error" ? "!" : "–";
+    d.innerHTML = `<span class="s ${it.status}">${mark}</span><span class="n">${esc(it.title)}</span><span class="t">${it.ms != null ? it.ms + " ms" : ""}</span>`;
+    d.onclick = () => { selKey = i; renderSteps(); showDetail(it); };
+    box.appendChild(d);
+  });
+}
+function showDetail(it) {
+  $("detail").innerHTML = `<h3>${esc(it.title)}</h3><pre>${hl(it.data)}</pre>`;
+  document.querySelectorAll(".node").forEach((n) => n.classList.remove("sel"));
+  const n = NODES.find((x) => x.trace === it.node);
+  if (n) $("n-" + n.id).classList.add("sel");
+}
+function selectNode(n) {
+  if (!lastRun) { $("detail").innerHTML = `<h3>${esc(n.label)}</h3><div class="empty">Энэ алхам хараахан ажиллаагүй</div>`; return; }
+  const i = lastRun.items.findIndex((x) => x.node === n.trace && !x.sub);
+  if (i < 0) { $("detail").innerHTML = `<h3>${esc(n.label)}</h3><div class="empty">Энэ удаад ажиллаагүй (тест чат энэ замаар явдаггүй)</div>`; return; }
+  selKey = i; renderSteps(); showDetail(lastRun.items[i]);
+}
+function buildRun(input, data) {
+  const items = [];
+  for (const s of data.trace || []) {
+    items.push({ node: s.node, title: s.node, status: s.status, ms: s.ms, data: s.data });
+    if (s.node === "Claude agent → reply" && s.data && s.data.rounds) {
+      for (const r of s.data.rounds) {
+        items.push({ node: s.node, sub: true, title: `Claude round ${r.round} · ${r.stop_reason}`, status: "ok", ms: r.ms,
+          data: { stop_reason: r.stop_reason, input_tokens: r.input, output_tokens: r.output, cache_read: r.cache_read } });
+        for (const t of r.tools) items.push({ node: s.node, sub: true, title: `🔧 ${t.name}`, status: t.result && t.result.error ? "error" : "ok", ms: t.ms, data: { input: t.input, result: t.result } });
+      }
+    }
+  }
+  return { input, ms: data.ms ?? 0, items };
+}
+
+// ---------- Chat ----------
+let token = sessionStorage.getItem("corelink_test_token") || "";
+function setTok() { $("tokdot").className = "dot" + (token ? " on" : ""); $("tokst").textContent = token ? "token тавигдсан" : "token алга"; }
+function askToken() { $("tok").value = token; $("dlg").showModal(); }
+$("dlg").addEventListener("close", () => { token = $("tok").value.trim(); sessionStorage.setItem("corelink_test_token", token); setTok(); $("text").focus(); });
+$("tokbtn").onclick = askToken;
+
+const msgs = $("msgs");
+function bubble(cls, body, meta) {
+  $("hint")?.remove();
+  const d = document.createElement("div"); d.className = "m " + cls; d.textContent = body; msgs.appendChild(d);
+  if (meta) { const m = document.createElement("div"); m.className = "meta"; m.textContent = meta; msgs.appendChild(m); }
+  msgs.scrollTop = msgs.scrollHeight;
+}
+async function send(msg) {
+  msg = msg.trim();
+  if (!msg) return;
+  if (!token) { askToken(); return; }
+  bubble("me", msg);
+  $("text").value = ""; $("send").disabled = true;
+  const ty = document.createElement("div"); ty.className = "typing"; ty.textContent = "бот бичиж байна…"; msgs.appendChild(ty);
+  msgs.scrollTop = msgs.scrollHeight;
+  running(true);
+  const t0 = performance.now();
+  try {
+    const r = await fetch(ENDPOINT, { method: "POST", headers: { "content-type": "application/json", "x-test-token": token },
+      body: JSON.stringify({ sessionId: $("session").value.trim() || "me", chatInput: msg }) });
+    const data = await r.json().catch(() => ({}));
+    const sec = ((performance.now() - t0) / 1000).toFixed(1) + " сек";
+    running(false);
+    if (r.status === 403) {
+      bubble("err", "Token буруу байна. Дээд талын Token товчоор дахин оруулна уу.");
+      token = ""; sessionStorage.removeItem("corelink_test_token"); setTok(); paint(null); return;
+    }
+    if (!r.ok) { bubble("err", `Алдаа (${r.status}): ${data.error || "тодорхойгүй"}`); paint(null); return; }
+    bubble("bot", data.output || "(хариу хоосон — бот чимээгүй)", sec);
+    paint(data.trace);
+    lastRun = buildRun(msg, data); selKey = null; renderSteps();
+    const agent = (data.trace || []).find((s) => s.node === "Claude agent → reply");
+    const u = agent && agent.data && agent.data.usage;
+    $("runinfo").textContent = u ? `${u.rounds} round · in ${u.input} · out ${u.output} · cache ${u.cache_read}` : "";
+    const last = lastRun.items.findIndex((x) => x.node === "Claude agent → reply" && !x.sub);
+    if (last >= 0) { selKey = last; renderSteps(); showDetail(lastRun.items[last]); }
+  } catch (e) {
+    running(false); paint(null);
+    bubble("err", "Сүлжээний алдаа: " + e.message);
+  } finally {
+    ty.remove(); $("send").disabled = false; $("text").focus();
+  }
+}
+$("form").addEventListener("submit", (e) => { e.preventDefault(); send($("text").value); });
+document.querySelectorAll(".quick button").forEach((b) => b.onclick = () => {
+  if (b.dataset.fill) { $("text").value = b.dataset.fill; $("text").focus(); } else send(b.dataset.q);
+});
+$("clear").onclick = () => send("/reset");
+
+// ---------- Layout: Logs-ийн байрлал, хэмжээ (localStorage-д хадгална) ----------
+const LKEY = "corelink_test_layout";
+const DEF = { mode: "bottom", bh: 300, cw: 0.38, lw: 440, fx: null, fy: null, fw: 640, fh: 360 };
+let L = { ...DEF };
+try { L = { ...DEF, ...JSON.parse(localStorage.getItem(LKEY) || "{}") }; } catch { /* хуучин/эвдэрсэн утга */ }
+const save = () => { try { localStorage.setItem(LKEY, JSON.stringify(L)); } catch { /* file:// хязгаарлалт */ } };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const body = document.body, logsPane = $("logsPane");
+
+function applyLayout() {
+  body.className = "L-" + L.mode;
+  const W = innerWidth, H = innerHeight;
+  body.style.setProperty("--bh", clamp(L.bh, 160, H - 48 - 160) + "px");
+  body.style.setProperty("--cw", clamp(L.cw * W, 280, W - 280) + "px");
+  body.style.setProperty("--lw", clamp(L.lw, 300, W - 320) + "px");
+  if (L.mode === "float") {
+    const w = clamp(L.fw, 360, W - 20), h = clamp(L.fh, 200, H - 60);
+    const x = clamp(L.fx ?? W - w - 24, 0, W - 120), y = clamp(L.fy ?? 64, 48, H - 60);
+    Object.assign(logsPane.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  } else {
+    Object.assign(logsPane.style, { left: "", top: "", width: "", height: "" });
+  }
+  document.querySelectorAll("#lay button").forEach((b) => b.classList.toggle("on", b.dataset.l === L.mode));
+  if (!userMoved) fit();
+}
+document.querySelectorAll("#lay button").forEach((b) => b.onclick = (e) => { e.stopPropagation(); L.mode = b.dataset.l; applyLayout(); save(); });
+
+// Ирмэгийг чирж хэмжээ өөрчлөх: бариул бүр аль утгыг ямар чиглэлд өөрчлөхийг заана
+const HANDLES = {
+  "chat-t": (s, dx, dy) => { L.bh = s.bh - dy; },
+  "logs-t": (s, dx, dy) => { L.bh = s.bh - dy; },
+  "logs-b": (s, dx, dy) => { L.bh = s.bh + dy; },
+  "chat-l": (s, dx) => { L.cw = (s.cw * innerWidth - dx) / innerWidth; },
+  "logs-l": (s, dx) => { if (L.mode === "bottom") L.cw = (s.cw * innerWidth + dx) / innerWidth; else L.lw = s.lw - dx; },
+  "logs-r": (s, dx) => { L.lw = s.lw + dx; },
+};
+function drag(e, onMove, el) {
+  e.preventDefault();
+  const sx = e.clientX, sy = e.clientY, s = { ...L };
+  body.classList.add("dragging"); el?.classList.add("on");
+  const move = (ev) => { onMove(s, ev.clientX - sx, ev.clientY - sy); applyLayout(); };
+  const up = () => { body.classList.remove("dragging"); el?.classList.remove("on"); removeEventListener("pointermove", move); removeEventListener("pointerup", up); save(); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+}
+document.querySelectorAll(".h").forEach((h) => h.addEventListener("pointerdown", (e) => drag(e, HANDLES[h.dataset.h], h)));
+
+// Хөвөгч цонхыг гарчгаар нь чирж зөөх
+$("logsHead").addEventListener("pointerdown", (e) => {
+  if (L.mode !== "float" || e.target.closest("button")) return;
+  const r = logsPane.getBoundingClientRect();
+  L.fx = r.left; L.fy = r.top;
+  drag(e, (s, dx, dy) => { L.fx = s.fx + dx; L.fy = s.fy + dy; });
+});
+// Хөвөгч цонхны хэмжээг (CSS resize) хадгалах
+new ResizeObserver(() => {
+  if (L.mode !== "float") return;
+  const r = logsPane.getBoundingClientRect();
+  if (Math.abs(r.width - L.fw) > 2 || Math.abs(r.height - L.fh) > 2) { L.fw = r.width; L.fh = r.height; save(); }
+}).observe(logsPane);
+addEventListener("resize", applyLayout);
+applyLayout();
+
+setTok();
+if (!token) askToken();
+</script>
+</body>
+</html>

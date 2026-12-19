@@ -310,7 +310,7 @@
       <button class="icon-btn" id="clear" title="Шинэ яриа (/reset)">↺</button>
     </div>
     <div id="msgs">
-      <div class="hint" id="hint">Мессеж бичээд Enter дарна<br><code>📣 Зараас орох</code> зар дээр дарж орж ирсэн мэт · <code>↺</code> цэвэрлэх<br>Дугаар, хаяг өгвөл ERP-д <b>жинхэнэ</b> захиалга үүснэ</div>
+      <div class="hint" id="hint">Мессеж бичээд Enter дарна<br><code>📣 Зараас орох</code> зар дээр дарж орж ирсэн мэт · <code>↺</code> цэвэрлэх<br><code>/comment &lt;текст&gt;</code> пост дээр коммент бичсэн мэт (эхлээд 📣-оор постыг сонгоно)<br>Дугаар, хаяг өгвөл ERP-д <b>жинхэнэ</b> захиалга үүснэ</div>
     </div>
     <div class="quick">
       <button type="button" data-q="Сайн байна уу">Сайн байна уу</button>
@@ -856,7 +856,7 @@ function dashDays() {
   for (let i = dDays - 1; i >= 0; i--) out.push(new Date(end - i * 86400000).toISOString().slice(0, 10));
   return out;
 }
-const SUMK = ["user_msgs", "bot_msgs", "operator_msgs", "chats", "new_chats", "phones", "orders", "order_amount", "handoffs", "tool_errors", "input_tokens", "output_tokens", "cache_read", "cache_write", "cost_usd"];
+const SUMK = ["comments", "comment_dms", "user_msgs", "bot_msgs", "operator_msgs", "chats", "new_chats", "phones", "orders", "order_amount", "handoffs", "tool_errors", "input_tokens", "output_tokens", "cache_read", "cache_write", "cost_usd"];
 function renderDash() {
   if (!dData) return;
   const page = $("dPage").value, withTest = $("dTest").checked;
@@ -885,7 +885,8 @@ function renderDash() {
     kpi("Оператор руу", nf(tot.handoffs), tot.tool_errors ? `tool алдаа ${nf(tot.tool_errors)}` : "tool алдаа 0") +
     kpi("Claude зардал", usd(tot.cost_usd), tot.bot_msgs ? `1 хариулт ≈ ${usd(tot.cost_usd / tot.bot_msgs)}` : "Sonnet 5.5 үнээр, ойролцоо") +
     kpi("Хариултын хугацаа", avgMs != null ? (avgMs / 1000).toFixed(1) + " сек" : "—", "Claude + tool, дундаж") +
-    kpi("Токен", nf(tot.input_tokens + tot.output_tokens), `cache-ээс ${nf(tot.cache_read)}`);
+    kpi("Токен", nf(tot.input_tokens + tot.output_tokens), `cache-ээс ${nf(tot.cache_read)}`) +
+    kpi("Пост коммент", nf(tot.comments), `Messenger-ээр илгээсэн ${nf(tot.comment_dms)}`);
   const ch = [
     ["Яриа", "өдөр бүр бичсэн хэрэглэгч", (d) => byDay[d].chats, nf],
     ["Захиалга", "create_order амжилттай", (d) => byDay[d].orders, nf],
@@ -893,8 +894,8 @@ function renderDash() {
   ];
   $("dCharts").innerHTML = "";
   for (const [t, sub, get, f] of ch) $("dCharts").appendChild(barChart(t, sub, days, get, f));
-  const rows = [...days].reverse().filter((d) => byDay[d].user_msgs || byDay[d].orders || byDay[d].bot_msgs);
-  const cols = [["Өдөр", null], ["Яриа", "chats"], ["Шинэ", "new_chats"], ["Мессеж", "user_msgs"], ["Ботын хариу", "bot_msgs"], ["Оператор", "operator_msgs"],
+  const rows = [...days].reverse().filter((d) => byDay[d].user_msgs || byDay[d].orders || byDay[d].bot_msgs || byDay[d].comments);
+  const cols = [["Өдөр", null], ["Коммент", "comments"], ["Яриа", "chats"], ["Шинэ", "new_chats"], ["Мессеж", "user_msgs"], ["Ботын хариу", "bot_msgs"], ["Оператор", "operator_msgs"],
     ["Утас", "phones"], ["Захиалга", "orders"], ["Дүн ₮", "order_amount"], ["Оператор руу", "handoffs"], ["Токен", "tok"], ["Зардал", "cost_usd"], ["Хугацаа", "avg_ms"]];
   const cell = (r, k) => k === "cost_usd" ? usd(r[k]) : k === "tok" ? nf(r.input_tokens + r.output_tokens) : k === "avg_ms" ? (r.avg_ms != null ? (r.avg_ms / 1000).toFixed(1) + "с" : "—") : nf(r[k]);
   $("dTable").innerHTML = `<thead><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +

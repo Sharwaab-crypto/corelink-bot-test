@@ -74,6 +74,16 @@
   .d-table tr.tot td { font-weight: 600; border-top: 1px solid var(--node-line); }
   .d-empty { color: var(--muted); padding: 30px; text-align: center; }
   .d-tip { position: fixed; z-index: 60; pointer-events: none; background: #111; border: 1px solid var(--node-line); border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
+  .d-tok { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 13px; }
+  .d-tok.warn { border-color: #8a6d1f; background: #2a2414; }
+  .d-tok.error { border-color: #8a2a2a; background: #2c1616; }
+  .d-tok h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .d-tok table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .d-tok td, .d-tok th { padding: 4px 8px; text-align: left; border-top: 1px solid #ffffff12; vertical-align: top; }
+  .d-tok th { color: var(--muted); font-weight: 500; border-top: 0; }
+  .d-tok .how { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .d-tok a { color: #6fb1ff; }
+  .tokdash { margin-left: 4px; color: #ffb4b4; }
   #dashbtn[aria-pressed="true"] { background: #2b3445; border-color: #3d4d68; color: #cfe0ff; }
 
   /* Canvas */
@@ -285,6 +295,7 @@
     <button type="button" class="btn" id="dReload">↻ Шинэчлэх</button>
   </div>
   <div class="d-body">
+    <div class="d-tok" id="dTok" hidden></div>
     <div class="d-kpis" id="dKpis"></div>
     <div class="d-charts" id="dCharts"></div>
     <div class="d-tablewrap"><table class="d-table" id="dTable"></table></div>
@@ -846,6 +857,7 @@ async function loadDash() {
     if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
     $("dNote").textContent = `Мессеж ${d.retention_days} хоногт устдаг, тайлан үлддэг · ${new Date().toLocaleTimeString()}`;
     renderDash();
+    loadTokens();
   } catch (e) {
     $("dNote").textContent = "";
     $("dKpis").innerHTML = ""; $("dCharts").innerHTML = "";
@@ -904,6 +916,33 @@ function renderDash() {
       `<tr class="tot"><td>Нийт</td>${cols.slice(1).map(([, k]) => `<td>${k === "avg_ms" ? cell({ avg_ms: avgMs }, k) : cell(tot, k)}</td>`).join("")}</tr>`
       : `<tr><td class="d-empty" colspan="${cols.length}">Энэ хугацаанд өгөгдөл алга</td></tr>`) + "</tbody>";
 }
+// ---- Facebook token-ий хугацаа: дуусах дөхвөл (≤14 хоног), хүчингүй, эрх дутуу бол анхааруулна ----
+const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString("mn-MN", { year: "numeric", month: "2-digit", day: "2-digit" }) : "Хугацаагүй";
+async function loadTokens() {
+  const box = $("dTok");
+  try {
+    const d = await (await api({ action: "tokens" })).json();
+    if (d.error) throw new Error(d.error);
+    const worst = d.pages.some((p) => p.level === "error") ? "error" : d.pages.some((p) => p.level === "warn") ? "warn" : "ok";
+    const icon = { ok: "✅", warn: "⚠️", error: "⛔" };
+    const status = (p) => !p.valid ? `хүчингүй${p.error ? " — " + esc(p.error) : ""}`
+      : p.days_left === null ? "хэвийн" : p.days_left < 0 ? "хугацаа дууссан" : `${p.days_left} хоног үлдсэн`;
+    box.className = "d-tok " + worst; box.hidden = false;
+    box.innerHTML = `<h4>${icon[worst]} Facebook пэйжийн token</h4>
+      <table><tr><th>Пэйж</th><th>Төлөв</th><th>Token дуусах</th><th>Зөвшөөрөл (data access) дуусах</th><th>Дутуу эрх</th></tr>` +
+      d.pages.map((p) => `<tr><td>${icon[p.level]} ${esc(p.name || p.page_id)}</td><td>${status(p)}</td>
+        <td>${fmtDate(p.expires_at)}</td><td>${fmtDate(p.data_access_expires_at)}</td>
+        <td>${p.missing_scopes.length ? esc(p.missing_scopes.join(", ")) : "—"}</td></tr>`).join("") + "</table>" +
+      (worst === "ok" ? "" : `<div class="how">Шинэчлэх: <a href="https://developers.facebook.com/tools/explorer" target="_blank" rel="noopener">Graph API Explorer</a> → 7 эрх → Generate → User or Page-ээс пэйжээ сонго →
+        <a href="https://developers.facebook.com/tools/debug/accesstoken" target="_blank" rel="noopener">Access Token Tool</a>-оор Extend (Expires: Never) → Supabase <code>biz_fb_pages.messenger_token</code>-д оруул.</div>`);
+    $("dashbtn").querySelector(".tokdash")?.remove();
+    if (worst !== "ok") $("dashbtn").insertAdjacentHTML("beforeend", `<span class="tokdash" title="Facebook token анхааруулга">${icon[worst]}</span>`);
+  } catch (e) {
+    box.className = "d-tok warn"; box.hidden = false;
+    box.innerHTML = `<h4>⚠️ Facebook token шалгаж чадсангүй</h4>${esc(e.message)}`;
+  }
+}
+
 /** Нэг цуваатай баганан график (өдөр бүр), hover tooltip-тэй. */
 function barChart(title, sub, days, get, f) {
   const box = document.createElement("div"); box.className = "chart";
@@ -936,6 +975,7 @@ $("dashbtn").onclick = () => {
   if (open) loadDash();
 };
 $("dReload").onclick = loadDash;
+if (token) setTimeout(() => loadTokens().catch(() => {}), 1500); // нээгдэхэд шалгаж, асуудалтай бол 📊 товч дээр тэмдэг гарна
 $("dSub").onclick = async () => {
   if (!token) { askToken(); return; }
   const show = (html) => { $("dKpis").insertAdjacentHTML("beforebegin", ""); $("dSubOut")?.remove(); $("dKpis").insertAdjacentHTML("beforebegin", `<div id="dSubOut" class="kpi" style="font-size:13px">${html}</div>`); };

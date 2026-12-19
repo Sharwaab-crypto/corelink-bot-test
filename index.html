@@ -281,6 +281,7 @@
     <label class="d-chk"><input type="checkbox" id="dTest"> Тест чат оруулах</label>
     <span class="sp"></span>
     <span class="d-note" id="dNote"></span>
+    <button type="button" class="btn" id="dSub" title="Пэйж бүрт messages, message_echoes, feed г.м. field асаалттай эсэхийг шалгаж асаана">🔗 Webhook field</button>
     <button type="button" class="btn" id="dReload">↻ Шинэчлэх</button>
   </div>
   <div class="d-body">
@@ -935,6 +936,22 @@ $("dashbtn").onclick = () => {
   if (open) loadDash();
 };
 $("dReload").onclick = loadDash;
+$("dSub").onclick = async () => {
+  if (!token) { askToken(); return; }
+  const show = (html) => { $("dKpis").insertAdjacentHTML("beforebegin", ""); $("dSubOut")?.remove(); $("dKpis").insertAdjacentHTML("beforebegin", `<div id="dSubOut" class="kpi" style="font-size:13px">${html}</div>`); };
+  show("Шалгаж байна…");
+  try {
+    let d = await (await api({ action: "subscribe" })).json();
+    if (d.error) throw new Error(d.error);
+    const need = d.pages.filter((p) => !p.ok && !p.error);
+    if (need.length && confirm(`${need.map((p) => `${p.name}: ${p.missing.join(", ")}`).join("\n")}\n\nДутуу field-үүдийг одоо асаах уу?`)) {
+      d = await (await api({ action: "subscribe", apply: true })).json();
+      if (d.error) throw new Error(d.error);
+    }
+    show("<b>Webhook field (пэйж бүр)</b><br>" + d.pages.map((p) => `${p.ok ? "✅" : "⚠️"} <b>${esc(p.name || p.page_id)}</b>: ` +
+      (p.error ? `алдаа — ${esc(p.error)}` : `${esc((p.after || p.before).join(", "))}${p.missing.length ? ` · дутуу: <b>${esc(p.missing.join(", "))}</b>` : ""}`)).join("<br>"));
+  } catch (e) { show("Алдаа: " + esc(e.message)); }
+};
 $("dRange").querySelectorAll("button").forEach((b) => b.onclick = () => {
   $("dRange").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   dDays = +b.dataset.d; renderDash();
